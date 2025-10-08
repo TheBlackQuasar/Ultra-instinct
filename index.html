@@ -114,11 +114,16 @@ screen.addEventListener('click', (e) => {
 
     let delay = getRandomInt(3000, 7000);
     setTimeout(() => {
-      arrowDirection = Math.random() < 0.5 ? 'left' : 'right';
+      // полностью случайное направление — без ограничений
+      arrowDirection = getRandomInt(0, 1) === 0 ? 'left' : 'right';
       arrowEl.textContent = arrowDirection === 'left' ? '⬅' : '➡';
       arrowEl.style.display = 'block';
-      startTime = performance.now();
-      waiting = false;
+
+      // начинаем отсчет только после отрисовки стрелки
+      requestAnimationFrame(() => {
+        startTime = performance.now();
+        waiting = false;
+      });
     }, delay);
 
   } else if (!waiting && arrowDirection) {
