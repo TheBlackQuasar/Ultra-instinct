@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reaction Game</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow-x: hidden;
+    font-family: Arial, sans-serif;
+    user-select: none;
+  }
+  #screen {
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 5vw;
+    color: white;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .blue { background: #1E90FF; }
+  .red { background: #FF4500; }
+  .arrow {
+    font-size: 10vw;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+  }
+  #stats {
+    margin-top: 100vh;
+    padding: 30px;
+    background: #f2f2f2;
+    font-size: 1.2em;
+  }
+  #stats h2 {
+    margin-top: 0;
+  }
+</style>
+</head>
+<body>
+<div id="screen" class="blue">keep to goin</div>
+<div id="arrow" class="arrow"></div>
+
+<div id="stats">
+  <h2>Сегодняшняя статистика</h2>
+  <p>Неверно: <span id="wrong">0</span></p>
+  <p>Реакции (≥ 370 ms): <span id="good370">0</span></p>
+  <p>Реакции (≥ 120 ms): <span id="good120">0</span></p>
+</div>
+
+<script>
+let screen = document.getElementById('screen');
+let arrowEl = document.getElementById('arrow');
+let wrongEl = document.getElementById('wrong');
+let good370El = document.getElementById('good370');
+let good120El = document.getElementById('good120');
+
+let wrongCount = 0, good370 = 0, good120 = 0;
+let arrowDirection = null;
+let startTime = null;
+let waiting = false;
+
+// === Загрузка статистики ===
+function loadStats() {
+  let today = new Date().toISOString().slice(0,10);
+  let saved = JSON.parse(localStorage.getItem('reactionStats') || '{}');
+  if (saved.date === today) {
+    wrongCount = saved.wrongCount || 0;
+    good370 = saved.good370 || 0;
+    good120 = saved.good120 || 0;
+  } else {
+    saved = { date: today, wrongCount: 0, good370: 0, good120: 0 };
+    localStorage.setItem('reactionStats', JSON.stringify(saved));
+  }
+  updateStats();
+}
+
+function saveStats() {
+  let today = new Date().toISOString().slice(0,10);
+  localStorage.setItem('reactionStats', JSON.stringify({
+    date: today,
+    wrongCount,
+    good370,
+    good120
+  }));
+}
+
+function updateStats() {
+  wrongEl.textContent = wrongCount;
+  good370El.textContent = good370;
+  good120El.textContent = good120;
+}
+
+// === Логика игры ===
+function getRandomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+screen.addEventListener('click', (e) => {
+  if (screen.classList.contains('blue')) {
+    // запуск игры
+    screen.classList.remove('blue');
+    screen.classList.add('red');
+    screen.textContent = 'wait...';
+    waiting = true;
+
+    let delay = getRandomInt(3000, 7000);
+    setTimeout(() => {
+      arrowDirection = Math.random() < 0.5 ? 'left' : 'right';
+      arrowEl.textContent = arrowDirection === 'left' ? '⬅' : '➡';
+      arrowEl.style.display = 'block';
+      startTime = performance.now();
+      waiting = false;
+    }, delay);
+
+  } else if (!waiting && arrowDirection) {
+    // реакция игрока
+    let x = e.clientX;
+    let correct = (arrowDirection === 'left' && x < window.innerWidth / 2) ||
+                  (arrowDirection === 'right' && x >= window.innerWidth / 2);
+
+    if (correct) {
+      let reaction = performance.now() - startTime;
+      screen.textContent = Math.round(reaction) + ' ms';
+      if (reaction >= 370) good370++;
+      if (reaction >= 120) good120++;
+      updateStats();
+      saveStats();
+      resetGame();
+    } else {
+      screen.textContent = 'No wrong (incorrectly)';
+      wrongCount++;
+      updateStats();
+      saveStats();
+      arrowEl.style.display = 'none';
+      arrowDirection = null;
+    }
+  }
+});
+
+function resetGame() {
+  setTimeout(() => {
+    screen.classList.remove('red');
+    screen.classList.add('blue');
+    screen.textContent = 'keep to goin';
+    arrowEl.style.display = 'none';
+    arrowDirection = null;
+    startTime = null;
+  }, 1500);
+}
+
+// === Инициализация ===
+loadStats();
+</script>
+</body>
+</html>
